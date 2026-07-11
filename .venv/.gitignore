@@ -1,0 +1,23 @@
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Кэш Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Виртуальное окружение
+venv/
+env/
+.venv/
+
+# Файлы данных (локальные)
+books.json
+*.json
+*.log
+
+# Служебные файлы ОС
+.DS_Store
+Thumbs.db
