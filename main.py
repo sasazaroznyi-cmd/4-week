@@ -1,9 +1,8 @@
 import storage
-import services
 import validators
-from models import Book
+from services import LibraryService
 
-def show_menu():
+def show_menu() -> str:
     print("\n=== Книжный трекер ===")
     print("1. Показать все книги")
     print("2. Добавить книгу")
@@ -12,10 +11,11 @@ def show_menu():
     print("5. Удалить книгу")
     print("6. Поставить оценку")
     print("7. Статистика")
-    print("8. Выход")
+    print("8. Показать книги по статусу")
+    print("9. Выход")
     return input("Выберите действие: ")
 
-def display_books(books, title="Все книги"):
+def display_books(books, title: str = "Все книги") -> None:
     if not books:
         print("Нет книг.")
         return
@@ -26,12 +26,14 @@ def display_books(books, title="Все книги"):
         rating_str = f"⭐ {book.rating}" if book.rating else "нет оценки"
         print(f"{book.id:3}. {icon} {book.title} ({book.author}, {book.year}, {book.genre}) — {book.status}, {rating_str}")
 
-def main():
-    books = storage.load_books()
+def main() -> None:
+    loaded_books = storage.load_books()
+    service = LibraryService(loaded_books)
+
     while True:
         choice = show_menu()
         if choice == "1":
-            display_books(books, "Все книги")
+            display_books(service.get_all_books(), "Все книги")
         elif choice == "2":
             title = input("Название: ").strip()
             if not validators.validate_title(title):
@@ -54,13 +56,13 @@ def main():
             if not validators.validate_status(status):
                 status = "planned"
                 print("Статус не распознан, установлен 'planned'.")
-            services.add_book(books, title, author, year, genre, status)
-            storage.save_books(books)
+            service.add_book(title, author, year, genre, status)
+            storage.save_books(service.get_all_books())
             print("Книга добавлена.")
         elif choice == "3":
             keyword = input("Ключевое слово для поиска: ").strip()
             if keyword:
-                found = services.search_books(books, keyword)
+                found = service.search_books(keyword)
                 display_books(found, f"Результаты поиска по '{keyword}'")
             else:
                 print("Введите слово для поиска.")
@@ -71,8 +73,8 @@ def main():
                 if not validators.validate_status(new_status):
                     print("Недопустимый статус.")
                     continue
-                if services.change_status(books, book_id, new_status):
-                    storage.save_books(books)
+                if service.change_status(book_id, new_status):
+                    storage.save_books(service.get_all_books())
                     print("Статус обновлён.")
                 else:
                     print("Книга с таким ID не найдена.")
@@ -81,8 +83,8 @@ def main():
         elif choice == "5":
             try:
                 book_id = int(input("ID книги: "))
-                if services.delete_book(books, book_id):
-                    storage.save_books(books)
+                if service.delete_book(book_id):
+                    storage.save_books(service.get_all_books())
                     print("Книга удалена.")
                 else:
                     print("ID не найден.")
@@ -95,15 +97,15 @@ def main():
                 if not validators.validate_rating(rating):
                     print("Некорректная оценка (должна быть 1-5).")
                     continue
-                if services.add_rating(books, book_id, rating):
-                    storage.save_books(books)
+                if service.add_rating(book_id, rating):
+                    storage.save_books(service.get_all_books())
                     print("Оценка сохранена.")
                 else:
                     print("Книга с таким ID не найдена.")
             except ValueError:
                 print("Введите числа.")
         elif choice == "7":
-            stats = services.get_statistics(books)
+            stats = service.get_statistics()
             print(f"\n--- Статистика ---")
             print(f"Всего книг: {stats['total']}")
             print("По статусам:")
@@ -113,7 +115,14 @@ def main():
             for genre, count in stats["by_genre"].items():
                 print(f"  {genre}: {count}")
         elif choice == "8":
-            storage.save_books(books)
+            status = input("Статус (planned/reading/read/dropped): ").strip().lower()
+            if not validators.validate_status(status):
+                print("Недопустимый статус.")
+                continue
+            filtered = service.filter_by_status(status)
+            display_books(filtered, f"Книги со статусом '{status}'")
+        elif choice == "9":
+            storage.save_books(service.get_all_books())
             print("Данные сохранены. До свидания!")
             break
         else:
